@@ -27,19 +27,97 @@ abstract class Item {
   + getCatalogueNumber() : String
 }
 
-' TODO: add boxes for Book and DVD. What differs between them — a whole class,
-'       or just the value of a loan-period field?
+interface Borrowable {
+  + getLoanPeriodDays() : int
+}
 
-' TODO: reference-only items cannot be borrowed at all. Decide how to say that
-'       in the diagram: a subclass, or an interface (e.g. "Borrowable") that
-'       only some items realize?
+class Book
+class DVD
+class ReferenceOnlyItem
 
-' TODO: add Member and Librarian. What do they have in common? Add the common
-'       supertype if you think one is warranted.
+class Member {
+  - memberNumber : String
+  + logIn(memberNumber : String) : boolean
+  + borrow(item : Borrowable) : Loan
+  + placeHold(item : Borrowable) : Hold
+}
 
-' TODO: add whatever represents a hold, and connect it to the classes that need
-'       to know about it.
+class Librarian {
+  + addItem(catalogue : Catalogue, item : Item)
+  + waiveLateFee(fee : LateFee)
+}
 
-' TODO: add the arrows between all of your types.
+class Catalogue {
+  + findItem(catalogueNumber : String) : Item
+  + addItem(item : Item)
+}
+
+class Circulation {
+  + borrow(member : Member, item : Borrowable) : Loan
+  + isOnLoan(item : Borrowable) : boolean
+  + placeHold(member : Member, item : Borrowable) : Hold
+}
+
+class Loan {
+  - dueDate : LocalDate
+  - returnedOn : LocalDate
+  + isActive() : boolean
+}
+
+class Hold {
+  - placedOn : LocalDate
+}
+
+class LateFee {
+  - amount : BigDecimal
+  - waived : boolean
+  + waive()
+}
+
+Item <|-- Book
+Item <|-- DVD
+Item <|-- ReferenceOnlyItem
+Borrowable <|.. Book
+Borrowable <|.. DVD
+Catalogue "1" -- "0..*" Item : lists
+Member --> Circulation : requests
+Circulation "1" -- "0..*" Loan : tracks
+Circulation "1" -- "0..*" Hold : records
+Loan "0..*" --> "1" Member : borrower
+Loan "0..*" --> "1" Borrowable : item
+Hold "0..*" --> "1" Member : requester
+Hold "0..*" --> "1" Borrowable : item
+Member "1" -- "0..*" LateFee : owes
+Librarian ..> Catalogue : adds items
+Librarian ..> LateFee : waives
+
+note right of Book : Loan period is 21 days
+note right of DVD : Loan period is 7 days
+
+' Noun analysis: library names the system. Catalogue, item, book, DVD,
+' reference-only item, member, librarian, loan, hold and late fee have roles
+' in the model. Circulation coordinates borrowing and holds. Title, catalogue
+' number and member number are attributes. Weeks are loan-period values.
+' Book and DVD are subclasses to make the specified categories explicit. A
+' configurable loan period would also work if their behaviour stays identical.
+' Member and Librarian have distinct responsibilities, and the spec gives no
+' shared state or behaviour that would warrant a common superclass.
+'
+' Verb analysis: Member logs in and requests borrowing or a hold. Circulation
+' starts and tracks loans, checks current loan status and records holds.
+' Librarian adds an item through Catalogue and waives an existing LateFee.
+'
+' Walk-through:
+' 1. Member logs in using the member number and selects an Item via Catalogue.
+' 2. Member requests a hold through Circulation for the selected Borrowable.
+' 3. Circulation checks the item's Loan records for an active loan. Each Loan
+'    knows if it has been returned. Circulation rejects the request if none
+'    is active.
+' 4. Circulation creates and records the Hold, linking the requester and item.
+'
+' Loan status could also live on each borrowable item, giving a direct lookup
+' but requiring item state to stay synchronized with loan records. Circulation
+' owns the loan records here, so it can derive status from them and keep the
+' status check and hold creation together.
 
 @enduml
